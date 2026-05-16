@@ -378,7 +378,8 @@
         .slider-row label {
             font-size: 12px;
             color: var(--text-muted);
-            width: 60px;
+            width: 65px;
+            flex-shrink: 0;
         }
 
         .slider-row input[type="range"] {
@@ -509,16 +510,82 @@
         body.is-recording .segmented-control,
         body.is-recording .checkbox-container,
         body.is-recording .lang-switch,
-        body.is-recording #adjustTools {
+        body.is-recording #adjustTools,
+        body.is-recording .slider-row {
             opacity: 0.4;
             pointer-events: none !important;
             cursor: not-allowed !important;
             filter: grayscale(100%);
         }
 
-        /* 讓錄影時的版面有點沉浸感，面板外框微調 */
         body.is-recording .right-panel .control-card {
             border-color: rgba(239, 68, 68, 0.2);
+        }
+
+        /* 渲染遮罩與進度條 */
+        #renderOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(15, 15, 17, 0.9);
+            z-index: 10000;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+        }
+
+        .render-title {
+            font-size: 24px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            color: #fff;
+            text-align: center;
+            padding: 0 20px;
+        }
+
+        .render-warning {
+            font-size: 14px;
+            color: #ef4444;
+            margin-bottom: 30px;
+            font-weight: bold;
+            text-align: center;
+            padding: 0 20px;
+        }
+
+        .progress-container {
+            width: 80%;
+            max-width: 400px;
+            background-color: #27272a;
+            border-radius: 8px;
+            overflow: hidden;
+            height: 24px;
+            position: relative;
+            border: 1px solid var(--border-color);
+        }
+
+        .progress-bar {
+            height: 100%;
+            width: 0%;
+            background-color: var(--accent-color);
+            transition: width 0.1s linear;
+        }
+
+        .progress-text {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            line-height: 24px;
+            font-size: 13px;
+            font-weight: bold;
+            color: white;
+            mix-blend-mode: difference;
         }
 
         @media (max-width: 768px) {
@@ -535,6 +602,16 @@
 
 <body>
 
+    <!-- 渲染進度遮罩 -->
+    <div id="renderOverlay">
+        <div class="render-title" data-i18n="renderTitle">🎥 正在渲染高畫質檔案中...</div>
+        <div class="render-warning" data-i18n="renderWarning">⚠️ 請勿切換分頁或關閉瀏覽器，以免輸出中斷。</div>
+        <div class="progress-container">
+            <div class="progress-bar" id="progressBar"></div>
+            <div class="progress-text" id="progressText">0%</div>
+        </div>
+    </div>
+
     <select class="lang-switch" id="langSwitch">
         <option value="tw">繁體中文</option>
         <option value="en">English</option>
@@ -546,12 +623,12 @@
         <div class="left-panel">
             <div class="header">
                 <h1 data-i18n="title">實時互動摸頭</h1>
-                <p data-i18n="subtitle">上傳圖片，自訂位置，實時把玩並匯出高畫質動圖與影片</p>
+                <p data-i18n="subtitle">上傳圖片，自訂位置，實時把玩並匯出 1080p 影片與原色動圖</p>
             </div>
 
             <div id="playground">
                 <div id="petTarget">
-                    <img id="petImageInner" src="IMG_20260507_150037_655.jpg" alt="Target">
+                    <img id="petImageInner" src="IMG_20260507_150037_655 (1).png" alt="Target">
                 </div>
                 <div id="handContainer">
                     <img id="handSprite" src="" alt="Hand Sprite">
@@ -658,6 +735,14 @@
                     <button class="segment-btn" data-value="gif" data-i18n="formatGifShort">動圖 (GIF)</button>
                 </div>
 
+                <!-- 錄影限時防呆拉桿 -->
+                <div class="slider-row" style="margin-top: 10px; margin-bottom: 4px;">
+                    <label data-i18n="maxRecordTime">錄影限時(秒)</label>
+                    <input type="range" id="maxTimeSlider" min="5" max="30" step="1" value="15">
+                    <span id="maxTimeDisplay"
+                        style="font-size: 13px; color: var(--text-muted); width: 24px; text-align: right;">15</span>
+                </div>
+
                 <div class="checkbox-container">
                     <label class="checkbox-label">
                         <input type="checkbox" id="autoStopCheck">
@@ -665,7 +750,6 @@
                     </label>
                 </div>
 
-                <!-- 移除 data-i18n，改由 JS 完全動態控制 -->
                 <button id="btnToggleRecord" class="upload-btn">開始錄製</button>
             </div>
 
@@ -673,15 +757,16 @@
     </div>
 
     <audio id="bgmAudio"></audio>
-    <canvas id="renderCanvas" width="250" height="250"></canvas>
+    <!-- 將算圖畫布放大到 1080p 超高解析度 (供影片使用) -->
+    <canvas id="renderCanvas" width="1080" height="1080"></canvas>
 
     <script>
-        const MY_CUSTOM_HAND_SPRITE = "./sprite.png";
+        const MY_CUSTOM_HAND_SPRITE = "./sprite.png"; // 註：如需在預覽中看到手，可替換為實際公開圖檔網址
 
         // === i18n Translations ===
         const translations = {
             tw: {
-                title: "實時互動摸頭", subtitle: "上傳圖片，自訂位置，實時把玩並匯出高畫質動圖與影片",
+                title: "實時互動摸頭", subtitle: "上傳圖片，自訂位置，實時把玩並匯出 1080p 影片與原色動圖",
                 editMode: "編輯模式", doneEdit: "完成編輯",
                 assets: "素材", idleImg: "靜止圖片", activeImg: "被摸圖片",
                 adjustments: "位置微調", stateIdle: "靜止時", stateActive: "被摸時",
@@ -690,14 +775,16 @@
                 squish: "擠壓強度", speed: "摸頭速度", keepRatio: "保持原圖比例 (不裁切)",
                 exportSet: "匯出設定", uploadAudio: "背景音樂 (選填)",
                 formatWebmShort: "影片 (WebM)", formatGifShort: "動圖 (GIF)",
+                maxRecordTime: "錄影限時(秒)",
                 autoStop: "音樂結束時自動停止錄製", startRecord: "開始錄製", stopRecord: "停止並匯出", recordDisabled: "請先完成編輯",
                 statusWait: "請上傳素材以開始", statusReady: "準備就緒，請將游標移至圖片上",
                 statusAdjustTip: "開啟左側編輯模式以解鎖控制項", statusAdjust: "編輯中：拖曳圖片，滾輪縮放",
-                statusRecord: "錄製中... 自由發揮吧！", statusProcessGif: "正在處理最高畫質 GIF...",
-                statusProcessWebm: "正在渲染 WebM 影片...", statusDone: "下載完成！"
+                statusRecord: "錄製中... 自由發揮吧！", statusProcessGif: "正在處理 250p 原色完美 GIF...",
+                statusProcessWebm: "正在渲染 1080p WebM 影片...", statusDone: "下載完成！",
+                renderTitle: "🎥 正在渲染高畫質檔案中...", renderWarning: "⚠️ 請勿切換分頁或關閉瀏覽器，以免輸出中斷。"
             },
             en: {
-                title: "Real-time Petpet", subtitle: "Upload images, adjust position, interact in real-time, export GIF/Video.",
+                title: "Real-time Petpet", subtitle: "Upload images, adjust position, interact in real-time, export 1080p Video & original color GIF.",
                 editMode: "Edit Mode", doneEdit: "Done Editing",
                 assets: "Assets", idleImg: "Idle Image", activeImg: "Active Image",
                 adjustments: "Adjustments", stateIdle: "Idle", stateActive: "Active",
@@ -706,14 +793,16 @@
                 squish: "Squish Power", speed: "Speed", keepRatio: "Keep Original Aspect Ratio",
                 exportSet: "Export Settings", uploadAudio: "Background Music (Optional)",
                 formatWebmShort: "Video (WebM)", formatGifShort: "Animation (GIF)",
+                maxRecordTime: "Time Limit (s)",
                 autoStop: "Auto-stop when music ends", startRecord: "Start Recording", stopRecord: "Stop & Export", recordDisabled: "Finish editing first",
                 statusWait: "Please upload assets to begin.", statusReady: "Ready. Move cursor over the image.",
                 statusAdjustTip: "Enable Edit Mode on the left to unlock controls.", statusAdjust: "Editing: Drag to move, scroll to zoom.",
-                statusRecord: "Recording... interact with the image!", statusProcessGif: "Processing high quality GIF...",
-                statusProcessWebm: "Rendering WebM video...", statusDone: "Download complete!"
+                statusRecord: "Recording... interact with the image!", statusProcessGif: "Processing 250p original color GIF...",
+                statusProcessWebm: "Rendering 1080p WebM video...", statusDone: "Download complete!",
+                renderTitle: "🎥 Rendering high-quality file...", renderWarning: "⚠️ Do not switch tabs or close the browser to avoid rendering failure."
             },
             ja: {
-                title: "リアルタイムなでなで", subtitle: "画像をアップロード、位置を調整、リアルタイムでなでて出力",
+                title: "リアルタイムなでなで", subtitle: "画像をアップロード、位置を調整、リアルタイムでなでて1080p動画とGIFを出力",
                 editMode: "編集モード", doneEdit: "編集完了",
                 assets: "素材", idleImg: "待機画像", activeImg: "なでられ画像",
                 adjustments: "位置調整", stateIdle: "待機時", stateActive: "なでられ時",
@@ -722,11 +811,13 @@
                 squish: "つぶれ具合", speed: "なでる速度", keepRatio: "元のアスペクト比を保持",
                 exportSet: "出力設定", uploadAudio: "BGM (任意)",
                 formatWebmShort: "動画 (WebM)", formatGifShort: "動図 (GIF)",
+                maxRecordTime: "録画制限(秒)",
                 autoStop: "音楽終了時に自動停止", startRecord: "録画開始", stopRecord: "停止して出力", recordDisabled: "先に編集を完了してください",
                 statusWait: "素材をアップロードしてください", statusReady: "準備完了。画像にカーソルを合わせます",
                 statusAdjustTip: "左側の編集モードを有効にして操作のロックを解除します", statusAdjust: "編集中: ドラッグで移動、スクロールでズーム",
-                statusRecord: "録画中...自由に動かしてください！", statusProcessGif: "高画質GIFを処理中...",
-                statusProcessWebm: "WebM動画をレンダリング中...", statusDone: "ダウンロード完了！"
+                statusRecord: "録画中...自由に動かしてください！", statusProcessGif: "250p 原色保持・高品質GIFを処理中...",
+                statusProcessWebm: "1080p WebM動画をレンダリング中...", statusDone: "ダウンロード完了！",
+                renderTitle: "🎥 高画質ファイルをレンダリング中...", renderWarning: "⚠️ レンダリングの失敗を防ぐため、タブを切り替えたりブラウザを閉じたりしないでください。"
             }
         };
 
@@ -742,12 +833,11 @@
             updateStatusText();
             adjustSwitchText.innerText = isAdjustMode ? t('doneEdit') : t('editMode');
 
-            // 編輯模式下鎖定錄製按鈕
             if (isAdjustMode) {
                 btnToggleRecord.innerText = t('recordDisabled');
                 btnToggleRecord.disabled = true;
             } else {
-                btnToggleRecord.innerText = isRecording ? t('stopRecord') : t('startRecord');
+                if (!isRecording) btnToggleRecord.innerText = t('startRecord');
                 btnToggleRecord.disabled = false;
             }
         }
@@ -767,6 +857,16 @@
         const btnToggleRecord = document.getElementById('btnToggleRecord');
         const autoStopCheck = document.getElementById('autoStopCheck');
 
+        const maxTimeSlider = document.getElementById('maxTimeSlider');
+        const maxTimeDisplay = document.getElementById('maxTimeDisplay');
+        let maxRecordTime = 15000;
+        let recordInterval = null;
+
+        maxTimeSlider.addEventListener('input', e => {
+            maxTimeDisplay.innerText = e.target.value;
+            maxRecordTime = parseInt(e.target.value) * 1000;
+        });
+
         let selectedFormat = 'webm';
         const formatBtns = document.querySelectorAll('.segment-btn');
         formatBtns.forEach(btn => {
@@ -774,6 +874,21 @@
                 formatBtns.forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
                 selectedFormat = btn.getAttribute('data-value');
+
+                // 【修復拉桿同步 Bug】：先讀取當前數值，再設定上限
+                let currentVal = parseInt(maxTimeSlider.value);
+
+                if (selectedFormat === 'gif') {
+                    maxTimeSlider.max = 15;
+                    // 如果目前拉桿數值大於 15，強制退回 15
+                    if (currentVal > 15 || maxRecordTime > 15000) {
+                        maxTimeSlider.value = 15;
+                        maxTimeDisplay.innerText = "15";
+                        maxRecordTime = 15000;
+                    }
+                } else {
+                    maxTimeSlider.max = 30; // WebM 可錄到 30 秒
+                }
             });
         });
 
@@ -840,7 +955,7 @@
             }
         };
         handSpriteObj.onerror = () => {
-            console.warn(`無法載入 ${MY_CUSTOM_HAND_SPRITE}。請確認 sprite.png 是否在同一資料夾下。`);
+            console.warn(`無法載入 ${MY_CUSTOM_HAND_SPRITE}。請確認圖片路徑。`);
         };
         handSpriteObj.src = MY_CUSTOM_HAND_SPRITE;
 
@@ -863,7 +978,6 @@
             adjustTools.style.display = isAdjustMode ? 'flex' : 'none';
             adjustTip.style.display = isAdjustMode ? 'none' : 'block';
 
-            // 利用 updateTexts 同步按鈕與文字狀態
             updateTexts();
 
             if (isAdjustMode) adjustSwitchContainer.classList.add('active');
@@ -1210,8 +1324,6 @@
 
         btnToggleRecord.addEventListener('click', () => {
             initAudioEngine();
-            // 在這裡我們直接拿掉解除編輯模式的妥協邏輯，
-            // 因為現在只要進入編輯模式，按鈕就會被徹底 disabled！
 
             if (!isRecording) {
                 isRecording = true; recordStartTime = performance.now(); sessionLog = [];
@@ -1220,17 +1332,39 @@
                 sessionLog.push({ time: 0, state: isPetting ? 'start' : 'stop', flip: smoothedFlip, speed: petSpeed, squish: squishIntensity });
 
                 btnToggleRecord.classList.add('recording');
-                updateStatusText();
-                btnToggleRecord.innerText = t('stopRecord');
-
                 document.body.classList.add('is-recording');
 
+                let timeLeft = maxRecordTime;
+                btnToggleRecord.innerText = t('stopRecord') + ` (${Math.ceil(timeLeft / 1000)}s)`;
+                updateStatusText();
+
+                recordInterval = setInterval(() => {
+                    let elapsed = performance.now() - recordStartTime;
+                    timeLeft = maxRecordTime - elapsed;
+
+                    if (timeLeft <= 0) {
+                        clearInterval(recordInterval);
+                        recordInterval = null;
+                        if (isRecording) btnToggleRecord.click();
+                    } else {
+                        btnToggleRecord.innerText = t('stopRecord') + ` (${Math.ceil(timeLeft / 1000)}s)`;
+                    }
+                }, 100);
+
             } else {
-                isRecording = false; let totalDuration = performance.now() - recordStartTime;
+                isRecording = false;
+                let totalDuration = performance.now() - recordStartTime;
+                if (totalDuration > maxRecordTime) totalDuration = maxRecordTime;
+
                 sessionLog.push({ time: totalDuration, state: 'end', flip: flipMultiplier, speed: petSpeed, squish: squishIntensity });
 
+                if (recordInterval) {
+                    clearInterval(recordInterval);
+                    recordInterval = null;
+                }
+
                 btnToggleRecord.classList.remove('recording');
-                btnToggleRecord.disabled = true; // 鎖定狀態
+                btnToggleRecord.disabled = true;
 
                 if (selectedFormat === 'gif') {
                     status.innerText = t('statusProcessGif');
@@ -1243,39 +1377,107 @@
             }
         });
 
+        // 渲染遮罩與進度控制函式
+        const renderOverlay = document.getElementById('renderOverlay');
+        const progressBar = document.getElementById('progressBar');
+        const progressText = document.getElementById('progressText');
+
+        function showRenderProgress() {
+            renderOverlay.style.display = 'flex';
+            progressBar.style.width = '0%';
+            progressText.innerText = '0%';
+        }
+
+        function updateRenderProgress(percent) {
+            let p = Math.max(0, Math.min(100, Math.round(percent)));
+            progressBar.style.width = p + '%';
+            progressText.innerText = p + '%';
+        }
+
+        function hideRenderProgress() {
+            renderOverlay.style.display = 'none';
+        }
+
+        // 定義 WebM 放大常數：從 250 拉升到 1080p
+        const RENDER_SCALE = 1080 / 250;
+
+        // 將 GIF 退回原生 250x250，保證原色不被抗鋸齒色盤擠壓吃掉！
+        const GIF_RENDER_SCALE = 250 / 250; // 即 1.0 倍
+
         function startBackgroundRender(totalDuration, waitForAudioEnd) {
+            showRenderProgress(); // 顯示全螢幕進度遮罩
+
             const canvas = document.getElementById('renderCanvas');
+            // 影片模式尺寸設定為 1080p
+            canvas.width = 1080;
+            canvas.height = 1080;
             const ctx = canvas.getContext('2d');
+
             const canvasStream = canvas.captureStream(60);
             let combinedStream = canvasStream;
             if (isAudioLoaded && audioDestNode) { combinedStream = new MediaStream([...canvasStream.getTracks(), ...audioDestNode.stream.getTracks()]); }
-            const recorder = new MediaRecorder(combinedStream, { mimeType: 'video/webm' });
+
+            const recorder = new MediaRecorder(combinedStream, { mimeType: 'video/webm', videoBitsPerSecond: 8000000 });
             const chunks = [];
             recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
             recorder.onstop = () => {
                 const blob = new Blob(chunks, { type: 'video/webm' });
                 const url = URL.createObjectURL(blob);
-                const a = document.createElement('a'); a.href = url; a.download = 'petpet_export.webm'; a.click();
+                const a = document.createElement('a'); a.href = url; a.download = 'petpet_1080p.webm'; a.click();
 
                 btnToggleRecord.innerText = t('startRecord');
-                btnToggleRecord.disabled = false; // 解除鎖定
+                btnToggleRecord.disabled = false;
                 isBackgroundRendering = false;
                 status.innerText = t('statusDone');
-
                 document.body.classList.remove('is-recording');
+                hideRenderProgress(); // 隱藏遮罩
             };
+
+            let playStartTime = performance.now();
+            let smoothedFlipRender = sessionLog.length > 0 ? sessionLog[0].flip : 1;
+            let actualAudioEndTime = 0;
+
+            // 【修復黑畫面封面問題】
+            // MediaRecorder 啟動時如果 requestAnimationFrame 還沒畫出第一幀，會錄到透明/黑畫面
+            // 因此在啟動錄影前，強制先畫一次初始狀態（第 0 幀）
+            ctx.fillStyle = '#18181b'; ctx.fillRect(0, 0, 1080, 1080);
+            ctx.save();
+            ctx.scale(RENDER_SCALE, RENDER_SCALE);
+            let initEvent = sessionLog.length > 0 ? sessionLog[0] : { state: 'stop' };
+            let initImg = (initEvent.state === 'start') ? activeImgObj : idleImgObj;
+            let initAdjust = (initEvent.state === 'start') ? activeAdjust : idleAdjust;
+
+            ctx.save();
+            ctx.translate(125, 250);
+            drawUserImage(ctx, initImg, -100, -200, 200, 200, 12, initAdjust.scale, initAdjust.x, initAdjust.y, initAdjust.keepRatio);
+            ctx.restore();
+
+            if (initEvent.state === 'start') {
+                ctx.save();
+                ctx.translate(125 + handX * smoothedFlipRender, 125 + handY);
+                ctx.scale(smoothedFlipRender * handScale, 1 * handScale);
+                ctx.translate(-125, -125);
+                let frameW = handSpriteObj.width / 5;
+                ctx.drawImage(handSpriteObj, 2, 0, frameW - 4, handSpriteObj.height, -2, 0, 254, 250);
+                ctx.restore();
+            }
+            ctx.restore();
 
             if (bgmLoopTimeout) { clearTimeout(bgmLoopTimeout); bgmLoopTimeout = null; }
             isInBgmGap = false;
             recorder.start();
             if (isAudioLoaded) { bgmAudio.currentTime = 0; bgmAudio.play(); }
 
-            let playStartTime = performance.now();
-            let smoothedFlipRender = sessionLog.length > 0 ? sessionLog[0].flip : 1;
-            let actualAudioEndTime = 0;
+            // 重新校準時間，保證後續畫面時間軸精準
+            playStartTime = performance.now();
 
             function renderFrame(now) {
                 let elapsed = now - playStartTime;
+
+                // 更新 WebM 進度條
+                let p = totalDuration > 0 ? (elapsed / totalDuration) * 100 : 100;
+                updateRenderProgress(p);
+
                 let activeEvent = sessionLog[0];
                 let accumulatedFrames = 0;
                 let tempIsPetting = false;
@@ -1313,7 +1515,10 @@
                 }
 
                 smoothedFlipRender += (targetFlip - smoothedFlipRender) * 0.15;
-                ctx.fillStyle = '#18181b'; ctx.fillRect(0, 0, 250, 250);
+
+                ctx.fillStyle = '#18181b'; ctx.fillRect(0, 0, 1080, 1080);
+                ctx.save();
+                ctx.scale(RENDER_SCALE, RENDER_SCALE);
 
                 let targetImg = (currentState === 'start') ? activeImgObj : idleImgObj;
                 let currentAdjust = (currentState === 'start') ? activeAdjust : idleAdjust;
@@ -1352,6 +1557,8 @@
                     ctx.restore();
                 }
 
+                ctx.restore();
+
                 let shouldStop = false;
                 if (waitForAudioEnd && isAudioLoaded) {
                     if (bgmAudio.ended) { if (actualAudioEndTime === 0) actualAudioEndTime = elapsed; if (elapsed >= totalDuration && elapsed > actualAudioEndTime + 400) shouldStop = true; }
@@ -1365,14 +1572,27 @@
         }
 
         function startBackgroundRenderGIF(totalDuration) {
+            showRenderProgress(); // 顯示全螢幕進度遮罩
+
             const canvas = document.getElementById('renderCanvas');
+            // GIF 模式尺寸退回 250x250，保證原色不丟失
+            canvas.width = 250;
+            canvas.height = 250;
             const ctx = canvas.getContext('2d');
             const workerCount = navigator.hardwareConcurrency ? Math.min(navigator.hardwareConcurrency, 4) : 2;
+
+            // 退回 250x250，quality=1 強制讀取所有像素，解決小面積掉色
             const gif = new GIF({ workers: workerCount, quality: 1, width: 250, height: 250, transparent: 'rgba(0,0,0,0)', workerScript: workerBlobUrl });
+
+            // 接上 gif.js 內建的進度回報
+            gif.on('progress', function (p) {
+                updateRenderProgress(p * 100);
+            });
 
             setTimeout(() => {
                 let smoothedFlipRender = sessionLog.length > 0 ? sessionLog[0].flip : 1;
-                const frameDelay = 33.3;
+                // 維持高幀率 50FPS (20ms)
+                const frameDelay = 20;
 
                 for (let elapsed = 0; elapsed <= totalDuration; elapsed += frameDelay) {
                     let activeEvent = sessionLog[0];
@@ -1412,7 +1632,14 @@
                     }
 
                     smoothedFlipRender += (targetFlip - smoothedFlipRender) * 0.25;
+
+                    // 透明背景清空
                     ctx.clearRect(0, 0, 250, 250);
+
+                    ctx.save();
+                    // 【核心設定】取消抗鋸齒，強制保持原像素點邊緣，不產生漸層，避開色盤擠壓
+                    ctx.imageSmoothingEnabled = false;
+
                     let targetImg = (currentState === 'start') ? activeImgObj : idleImgObj;
                     let currentAdjust = (currentState === 'start') ? activeAdjust : idleAdjust;
 
@@ -1445,18 +1672,21 @@
                         ctx.restore();
                     }
 
+                    ctx.restore();
                     gif.addFrame(ctx, { copy: true, delay: frameDelay });
                 }
 
                 gif.on('finished', function (blob) {
                     const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a'); a.href = url; a.download = 'petpet_export.gif'; a.click();
+                    const a = document.createElement('a'); a.href = url;
+                    a.download = 'petpet_250p.gif';
+                    a.click();
 
                     btnToggleRecord.innerText = t('startRecord');
-                    btnToggleRecord.disabled = false; // 解除鎖定
+                    btnToggleRecord.disabled = false;
                     status.innerText = t('statusDone');
-
                     document.body.classList.remove('is-recording');
+                    hideRenderProgress(); // 隱藏遮罩
                 });
                 gif.render();
             }, 50);
