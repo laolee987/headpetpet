@@ -93,7 +93,8 @@
         #petTarget {
             width: 200px; height: 200px; border-radius: 8px;
             transform-origin: bottom center; pointer-events: none; will-change: transform;
-            overflow: hidden; display: flex; align-items: center; justify-content: center;
+            /* 移除 overflow: hidden; 讓長圖片不會被 200x200 框框斷頭斷腳 */
+            display: flex; align-items: center; justify-content: center;
         }
         
         #petImageInner {
@@ -253,10 +254,42 @@
             width: 14px; height: 14px; border-radius: 50%;
             background: var(--text-main); cursor: pointer;
         }
+        /* 數值顯示器樣式 */
+        .val-display {
+            font-size: 12px;
+            color: var(--accent-color);
+            width: 36px;
+            text-align: right;
+            font-family: monospace;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
 
-        .radio-group { display: flex; justify-content: flex-start; gap: 20px; margin-bottom: 8px;}
+        .radio-group { display: flex; justify-content: flex-start; gap: 20px; margin-bottom: 4px;}
         .radio-group label { font-size: 13px; cursor: pointer; display: flex; align-items: center; gap: 6px; color: var(--text-muted);}
         .radio-group input[type="radio"] { cursor: pointer; margin: 0; accent-color: var(--accent-color);}
+
+        /* 同步與重置按鈕列 */
+        .action-buttons-row {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        }
+        .action-btn {
+            flex: 1;
+            background: var(--bg-hover);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 6px 4px;
+            font-size: 11px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            text-align: center;
+        }
+        .action-btn:hover { background: var(--text-muted); color: var(--bg-base); }
+        .action-btn:active { transform: scale(0.95); }
 
         .checkbox-container { display: flex; align-items: center; justify-content: flex-start; margin-top: 4px; transition: all 0.2s ease;}
         .checkbox-label { cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-muted); }
@@ -305,7 +338,8 @@
         body.is-recording .checkbox-container,
         body.is-recording .lang-switch,
         body.is-recording #adjustTools,
-        body.is-recording .slider-row {
+        body.is-recording .slider-row,
+        body.is-recording .action-buttons-row {
             opacity: 0.4;
             pointer-events: none !important;
             cursor: not-allowed !important;
@@ -333,6 +367,45 @@
         .progress-bar { height: 100%; width: 0%; background-color: var(--accent-color); transition: width 0.1s linear; }
         .progress-text { position: absolute; top: 0; left: 0; width: 100%; text-align: center; line-height: 24px; font-size: 13px; font-weight: bold; color: white; mix-blend-mode: difference; }
 
+        /* 🌟 開場互動閘門 (Interaction Gate) */
+        #welcomeGate {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(15, 15, 17, 0.85);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            z-index: 20000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.4s ease, visibility 0.4s ease;
+        }
+        .welcome-card {
+            background-color: var(--bg-panel);
+            padding: 40px;
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border-color);
+            text-align: center;
+            box-shadow: 0 15px 50px rgba(0,0,0,0.6);
+            max-width: 90%;
+            width: 400px;
+        }
+        .welcome-title { margin: 0 0 10px 0; font-size: 22px; color: white; }
+        .welcome-subtitle { margin: 0 0 30px 0; font-size: 14px; color: var(--text-muted); }
+        .lang-btn-group { display: flex; flex-direction: column; gap: 12px; }
+        .lang-btn {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 14px;
+            border-radius: var(--radius-md);
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .lang-btn:hover { background-color: var(--accent-hover); transform: scale(1.02); }
+
         @media (max-width: 768px) {
             .left-panel { position: static; }
             .app-container { gap: 20px; }
@@ -340,6 +413,19 @@
     </style>
 </head>
 <body>
+
+    <!-- 🌟 開場閘門 (Interaction Gate) -->
+    <div id="welcomeGate">
+        <div class="welcome-card">
+            <h2 class="welcome-title">Language / 語言 / 言語</h2>
+            <p class="welcome-subtitle">Please select a language to start<br>(Unlocks audio engine)</p>
+            <div class="lang-btn-group">
+                <button class="lang-btn" data-lang="tw">繁體中文</button>
+                <button class="lang-btn" data-lang="en">English</button>
+                <button class="lang-btn" data-lang="ja">日本語</button>
+            </div>
+        </div>
+    </div>
 
     <!-- 渲染進度遮罩 -->
     <div id="renderOverlay">
@@ -367,7 +453,7 @@
 
             <div id="playground">
                 <div id="petTarget">
-                    <img id="petImageInner" src="IMG_20260507_150037_655 (1).png" alt="Target">
+                    <img id="petImageInner" alt="Target">
                 </div>
                 <div id="handContainer">
                     <img id="handSprite" src="" alt="Hand Sprite">
@@ -394,7 +480,7 @@
                     <label for="idleImageUpload" class="upload-btn" id="btnIdleFace" style="flex: 1;" data-i18n="idleImg">靜止圖片</label>
                     <input type="file" id="idleImageUpload" accept="image/*">
                     
-                    <button id="btnSwapImages" class="upload-btn" style="flex: 0 0 auto; width: 40px; padding: 10px 0; display: flex; justify-content: center; align-items: center;" title="交換圖片與設定" data-i18n-title="swapImg">
+                    <button id="btnSwapImages" class="upload-btn" style="flex: 0 0 auto; width: 40px; padding: 10px 0; display: flex; justify-content: center; align-items: center;" title="交換圖片" data-i18n-title="swapImg">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="m15 14 5-5-5-5"/>
                             <path d="M20 9H4"/>
@@ -418,41 +504,57 @@
                         <label><input type="radio" name="adjustTargetRadio" value="idle" checked> <span data-i18n="stateIdle">靜止時</span></label>
                         <label><input type="radio" name="adjustTargetRadio" value="active"> <span data-i18n="stateActive">被摸時</span></label>
                     </div>
+
+                    <!-- 重置與同步按鈕列 -->
+                    <div class="action-buttons-row">
+                        <button type="button" id="btnResetAdjust" class="action-btn" data-i18n="resetAdjust">重置目前數值</button>
+                        <button type="button" id="btnSyncToOther" class="action-btn"></button>
+                        <button type="button" id="btnSyncFromOther" class="action-btn"></button>
+                    </div>
+
                     <div class="slider-row">
                         <label data-i18n="size">大小</label>
                         <input type="range" id="scaleSlider" min="0.5" max="3" step="0.05" value="1">
+                        <span class="val-display" id="val-scale">1.00</span>
                     </div>
                     <div class="slider-row">
                         <label data-i18n="posX">左右</label>
-                        <input type="range" id="xSlider" min="-100" max="100" step="1" value="0">
+                        <input type="range" id="xSlider" min="-1000" max="1000" step="1" value="0">
+                        <span class="val-display" id="val-x">0</span>
                     </div>
                     <div class="slider-row">
                         <label data-i18n="posY">上下</label>
-                        <input type="range" id="ySlider" min="-100" max="100" step="1" value="0">
+                        <input type="range" id="ySlider" min="-1000" max="1000" step="1" value="0">
+                        <span class="val-display" id="val-y">0</span>
                     </div>
                     
                     <div class="slider-row" style="margin-top: 8px;">
                         <label data-i18n="handSize">手部大小</label>
-                        <input type="range" id="handScaleSlider" min="0.5" max="2" step="0.05" value="1">
+                        <input type="range" id="handScaleSlider" min="0.1" max="2" step="0.01" value="1">
+                        <span class="val-display" id="val-handScale">1.00</span>
                     </div>
                     
                     <div class="slider-row">
                         <label data-i18n="handPosX">手部左右</label>
-                        <input type="range" id="handXSlider" min="-100" max="100" step="1" value="0">
+                        <input type="range" id="handXSlider" min="-1000" max="1000" step="1" value="0">
+                        <span class="val-display" id="val-handX">0</span>
                     </div>
                     <div class="slider-row">
                         <label data-i18n="handPosY">手部上下</label>
-                        <input type="range" id="handYSlider" min="-100" max="100" step="1" value="0">
+                        <input type="range" id="handYSlider" min="-1000" max="1000" step="1" value="0">
+                        <span class="val-display" id="val-handY">0</span>
                     </div>
                     
                     <div class="slider-row" style="margin-top: 8px;">
                         <label data-i18n="squish">擠壓強度</label>
                         <input type="range" id="squishSlider" min="0" max="2" step="0.05" value="1">
+                        <span class="val-display" id="val-squish">1.00</span>
                     </div>
                     
                     <div class="slider-row">
                         <label data-i18n="speed">摸頭速度</label>
                         <input type="range" id="speedSlider" min="0.3" max="3" step="0.01" value="1">
+                        <span class="val-display" id="val-speed">1.00</span>
                     </div>
 
                     <div class="checkbox-container">
@@ -470,8 +572,18 @@
 
             <div class="control-card">
                 <h3 data-i18n="exportSet">匯出設定</h3>
-                <label for="audioUpload" class="upload-btn" id="btnAudio" data-i18n="uploadAudio">背景音樂 (選填)</label>
-                <input type="file" id="audioUpload" accept="audio/*">
+                
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <label for="audioUpload" class="upload-btn" id="btnAudio" data-i18n="uploadAudio" style="flex: 1;">背景音樂 (選填)</label>
+                    <input type="file" id="audioUpload" accept="audio/*">
+                    <button type="button" id="btnRemoveAudio" class="upload-btn" style="flex: 0 0 auto; display: none; width: 40px; padding: 10px 0; justify-content: center; align-items: center; background-color: var(--danger-color); border-color: var(--danger-color);" title="移除音樂" data-i18n-title="removeAudio">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 6h18"/>
+                            <path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/>
+                            <path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>
+                        </svg>
+                    </button>
+                </div>
                 
                 <div class="segmented-control" id="formatToggle">
                     <button class="segment-btn active" data-value="webm" data-i18n="formatWebmShort">影片 (WebM)</button>
@@ -509,12 +621,13 @@
             tw: {
                 title: "實時互動摸頭", subtitle: "上傳圖片，自訂位置，實時把玩並匯出 1080p 影片與原色動圖",
                 editMode: "編輯模式", doneEdit: "完成編輯",
-                assets: "素材", idleImg: "靜止圖片", activeImg: "被摸圖片", swapImg: "交換圖片與設定",
+                assets: "素材", idleImg: "靜止圖片", activeImg: "被摸圖片", swapImg: "交換圖片",
                 adjustments: "位置微調", stateIdle: "靜止時", stateActive: "被摸時",
+                resetAdjust: "重置目前數值", syncToActive: "同步給【被摸時】", syncToIdle: "同步給【靜止時】", syncFromActive: "從【被摸時】拷貝", syncFromIdle: "從【靜止時】拷貝",
                 size: "大小", posX: "左右偏移", posY: "上下偏移", 
                 handSize: "手部大小", handPosX: "手部左右", handPosY: "手部上下", 
                 squish: "擠壓強度", speed: "摸頭速度", keepRatio: "保持原圖比例 (不裁切)",
-                exportSet: "匯出設定", uploadAudio: "背景音樂 (選填)",
+                exportSet: "匯出設定", uploadAudio: "背景音樂 (選填)", removeAudio: "移除音樂",
                 formatWebmShort: "影片 (WebM)", formatGifShort: "動圖 (GIF)",
                 maxRecordTime: "錄影限時(秒)",
                 autoStop: "音樂結束時自動停止錄製", startRecord: "開始錄製", stopRecord: "停止並匯出", recordDisabled: "請先完成編輯",
@@ -527,12 +640,13 @@
             en: {
                 title: "Real-time Petpet", subtitle: "Upload images, adjust position, interact in real-time, export 1080p Video & original color GIF.",
                 editMode: "Edit Mode", doneEdit: "Done Editing",
-                assets: "Assets", IdleImg: "Idle Image", activeImg: "Active Image", swapImg: "Swap images & settings",
+                assets: "Assets", idleImg: "Idle Image", activeImg: "Active Image", swapImg: "Swap images",
                 adjustments: "Adjustments", stateIdle: "Idle", stateActive: "Active",
+                resetAdjust: "Reset Current", syncToActive: "Sync to Active", syncToIdle: "Sync to Idle", syncFromActive: "Copy from Active", syncFromIdle: "Copy from Idle",
                 size: "Scale", posX: "X Offset", posY: "Y Offset", 
                 handSize: "Hand Scale", handPosX: "Hand X Offset", handPosY: "Hand Y Offset", 
                 squish: "Squish Power", speed: "Speed", keepRatio: "Keep Original Aspect Ratio",
-                exportSet: "Export Settings", uploadAudio: "Background Music (Optional)",
+                exportSet: "Export Settings", uploadAudio: "Background Music (Optional)", removeAudio: "Remove Music",
                 formatWebmShort: "Video (WebM)", formatGifShort: "Animation (GIF)",
                 maxRecordTime: "Time Limit (s)",
                 autoStop: "Auto-stop when music ends", startRecord: "Start Recording", stopRecord: "Stop & Export", recordDisabled: "Finish editing first",
@@ -545,12 +659,13 @@
             ja: {
                 title: "リアルタイムなでなで", subtitle: "画像をアップロード、位置を調整、リアルタイムでなでて1080p動画とGIFを出力",
                 editMode: "編集モード", doneEdit: "編集完了",
-                assets: "素材", idleImg: "待機画像", activeImg: "なでられ画像", swapImg: "画像と設定を入れ替える",
+                assets: "素材", idleImg: "待機画像", activeImg: "なでられ画像", swapImg: "画像を入れ替える",
                 adjustments: "位置調整", stateIdle: "待機時", stateActive: "なでられ時",
+                resetAdjust: "現在をリセット", syncToActive: "「なでられ時」に同期", syncToIdle: "「待機時」に同期", syncFromActive: "「なでられ時」からコピー", syncFromIdle: "「待機時」からコピー",
                 size: "サイズ", posX: "X座標", posY: "Y座標", 
                 handSize: "手のサイズ", handPosX: "手のX座標", handPosY: "手のY座標", 
                 squish: "つぶれ具合", speed: "なでる速度", keepRatio: "元のアスペクト比を保持",
-                exportSet: "出力設定", uploadAudio: "BGM (任意)",
+                exportSet: "出力設定", uploadAudio: "BGM (任意)", removeAudio: "音楽を削除",
                 formatWebmShort: "動画 (WebM)", formatGifShort: "動図 (GIF)",
                 maxRecordTime: "録画制限(秒)",
                 autoStop: "音楽終了時に自動停止", startRecord: "録画開始", stopRecord: "停止して出力", recordDisabled: "先に編集を完了してください",
@@ -562,7 +677,112 @@
             }
         };
 
+        // === 1. DOM 元素選取 ===
+        const petTarget = document.getElementById('petTarget'); 
+        const petImageInner = document.getElementById('petImageInner'); 
+        const handContainer = document.getElementById('handContainer');
+        const handSprite = document.getElementById('handSprite');
+        const playground = document.getElementById('playground');
+        const status = document.getElementById('status');
+        const bgmAudio = document.getElementById('bgmAudio');
+        const btnToggleRecord = document.getElementById('btnToggleRecord');
+        const autoStopCheck = document.getElementById('autoStopCheck');
+        const maxTimeSlider = document.getElementById('maxTimeSlider');
+        const maxTimeDisplay = document.getElementById('maxTimeDisplay');
+        const adjustSwitchContainer = document.getElementById('adjustSwitchContainer');
+        const adjustSwitchText = document.getElementById('adjustSwitchText');
+        const adjustModeCheck = document.getElementById('adjustModeCheck');
+        const adjustTools = document.getElementById('adjustTools');
+        const adjustTip = document.getElementById('adjustTip');
+        const scaleSlider = document.getElementById('scaleSlider');
+        const xSlider = document.getElementById('xSlider');
+        const ySlider = document.getElementById('ySlider');
+        const adjustRadios = document.querySelectorAll('input[name="adjustTargetRadio"]');
+        const keepRatioCheck = document.getElementById('keepRatioCheck');
+        const handScaleSlider = document.getElementById('handScaleSlider');
+        const handXSlider = document.getElementById('handXSlider');
+        const handYSlider = document.getElementById('handYSlider');
+        const speedSlider = document.getElementById('speedSlider');
+        const squishSlider = document.getElementById('squishSlider');
+        const btnResetAdjust = document.getElementById('btnResetAdjust');
+        const btnSyncToOther = document.getElementById('btnSyncToOther');
+        const btnSyncFromOther = document.getElementById('btnSyncFromOther');
+        const renderOverlay = document.getElementById('renderOverlay');
+        const progressBar = document.getElementById('progressBar');
+        const progressText = document.getElementById('progressText');
+
+        // === 2. 全域變數宣告 ===
         let currentLang = 'tw';
+        let maxRecordTime = 15000; 
+        let recordInterval = null; 
+        let selectedFormat = 'webm';
+        let currentAdjustTarget = 'idle'; 
+        let isSpriteLoaded = false; 
+        let isAudioLoaded = false; 
+        let flipMultiplier = 1; 
+        let smoothedFlip = 1;   
+        let lastMouseSide = null;
+        let sessionLog = []; 
+        let recordStartTime = 0; 
+        let isRecording = false;
+        let isPetting = false; 
+        let renderReq = null;  
+        let currentFrame = 0;
+        let lastFrameTime = 0;
+        let isAdjustMode = false;
+        let isDragging = false;
+        let dragStartX = 0, dragStartY = 0;
+        let startOffsetX = 0, startOffsetY = 0;
+        let initialDistance = 0, initialScale = 1; 
+        let bgmLoopTimeout = null;
+        let isInBgmGap = false;
+        let isBackgroundRendering = false;
+        let isStoppedByAudioEnd = false; 
+        let uploadedIdleUrl = null;
+        let uploadedActiveUrl = null;
+        let uploadedAudioUrl = null;
+        let lastGeneratedWebmUrl = null;
+        let lastGeneratedGifUrl = null;
+        let audioCtx, audioSourceNode; 
+        let workerBlobUrl = null;
+
+        // ==========================================
+        // 🛠️ 開發者專屬：預設存檔設定區
+        // ==========================================
+        // 1. 預設圖片與音樂設定 (可放入網址或 Base64 代碼)
+        const DEFAULT_IDLE_IMG = "./Kei-stop.png"; 
+        const DEFAULT_ACTIVE_IMG = "./Kei-move.png"; 
+        const DEFAULT_BGM = "Kei_Lobby_4_1.mp3"; 
+
+        // 📝 建立完美數值的「備份檔」，供重置按鈕使用
+        const BACKUP_IDLE_ADJUST = { scale: 3.00, x: 66, y: 154, keepRatio: true };
+        const BACKUP_ACTIVE_ADJUST = { scale: 3.00, x: 66, y: 154, keepRatio: true };
+        const BACKUP_HAND = { scale: 0.37, x: 0, y: -40 };
+        const BACKUP_ANIMATION = { squish: 0.25, speed: 1.00 };
+
+        // 2. 靜止時的圖片位置與大小
+        let idleAdjust = { ...BACKUP_IDLE_ADJUST };
+        
+        // 3. 被摸時的圖片位置與大小
+        let activeAdjust = { ...BACKUP_ACTIVE_ADJUST };
+        
+        // 4. 手套的預設位置與大小 (全局通用)
+        let handScale = BACKUP_HAND.scale;
+        let handX = BACKUP_HAND.x;
+        let handY = BACKUP_HAND.y;
+        
+        // 5. 動畫參數
+        let squishIntensity = BACKUP_ANIMATION.squish; // 擠壓強度
+        let petSpeed = BACKUP_ANIMATION.speed;        // 摸頭速度
+        // ==========================================
+
+        // === 3. 初始化影像物件 ===
+        const idleImgObj = new Image(); const activeImgObj = new Image(); const handSpriteObj = new Image();
+        idleImgObj.src = DEFAULT_IDLE_IMG; 
+        activeImgObj.src = DEFAULT_ACTIVE_IMG;
+        petImageInner.src = DEFAULT_IDLE_IMG;
+
+        // === 4. 功能函式與事件綁定 ===
         const t = (key) => translations[currentLang][key];
 
         function updateTexts() {
@@ -576,6 +796,7 @@
             });
 
             updateStatusText();
+            updateSyncButtonsText();
             adjustSwitchText.innerText = isAdjustMode ? t('doneEdit') : t('editMode');
             
             if (isAdjustMode) {
@@ -585,34 +806,56 @@
                 if(!isRecording) btnToggleRecord.innerText = t('startRecord');
                 btnToggleRecord.disabled = false;
             }
+
+            // 🌟 修正 Bug：語系切換時，如果音樂已載入，要保留正確的按鈕狀態！
+            if (isAudioLoaded) {
+                document.getElementById('btnAudio').innerText = currentLang === 'tw' ? "音樂已載入 🎵" : (currentLang === 'en' ? "Music Loaded 🎵" : "音楽がロードされました 🎵");
+            }
         }
+
+        // 🌟 開場互動閘門邏輯
+        const welcomeGate = document.getElementById('welcomeGate');
+        const langBtns = document.querySelectorAll('.lang-btn');
+
+        langBtns.forEach(btn => {
+            btn.addEventListener('click', (e) => {
+                // 1. 設定語言
+                const selectedLang = e.target.getAttribute('data-lang');
+                currentLang = selectedLang;
+                document.getElementById('langSwitch').value = selectedLang;
+                updateTexts();
+
+                // 2. 解鎖音效引擎 (Silent Play-Pause Trick)
+                if (DEFAULT_BGM.trim() !== "") {
+                    // 初始化 AudioContext
+                    initAudioEngine();
+                    // 強制偷播 0.01 秒然後暫停，徹底騙過瀏覽器解鎖音效限制！
+                    bgmAudio.play().then(() => {
+                        bgmAudio.pause();
+                        bgmAudio.currentTime = 0;
+                    }).catch(() => {
+                        // iOS/Safari 偶爾會有特殊的 play() Promise reject，忽略即可
+                    });
+                }
+
+                // 3. 隱藏開場視窗
+                welcomeGate.style.opacity = '0';
+                setTimeout(() => {
+                    welcomeGate.style.display = 'none';
+                }, 400);
+            });
+        });
 
         document.getElementById('langSwitch').addEventListener('change', (e) => {
             currentLang = e.target.value;
             updateTexts();
         });
 
-        const petTarget = document.getElementById('petTarget'); 
-        const petImageInner = document.getElementById('petImageInner'); 
-        const handContainer = document.getElementById('handContainer');
-        const handSprite = document.getElementById('handSprite');
-        const playground = document.getElementById('playground');
-        const status = document.getElementById('status');
-        const bgmAudio = document.getElementById('bgmAudio');
-        const btnToggleRecord = document.getElementById('btnToggleRecord');
-        const autoStopCheck = document.getElementById('autoStopCheck');
-        
-        const maxTimeSlider = document.getElementById('maxTimeSlider');
-        const maxTimeDisplay = document.getElementById('maxTimeDisplay');
-        let maxRecordTime = 15000; 
-        let recordInterval = null; 
-
         maxTimeSlider.addEventListener('input', e => {
             maxTimeDisplay.innerText = e.target.value;
             maxRecordTime = parseInt(e.target.value) * 1000;
         });
 
-        let selectedFormat = 'webm';
         const formatBtns = document.querySelectorAll('.segment-btn');
         formatBtns.forEach(btn => {
             btn.addEventListener('click', () => {
@@ -634,64 +877,6 @@
                 }
             });
         });
-        
-        const adjustSwitchContainer = document.getElementById('adjustSwitchContainer');
-        const adjustSwitchText = document.getElementById('adjustSwitchText');
-        const adjustModeCheck = document.getElementById('adjustModeCheck');
-        
-        const adjustTools = document.getElementById('adjustTools');
-        const adjustTip = document.getElementById('adjustTip');
-
-        const scaleSlider = document.getElementById('scaleSlider');
-        const xSlider = document.getElementById('xSlider');
-        const ySlider = document.getElementById('ySlider');
-        const adjustRadios = document.querySelectorAll('input[name="adjustTargetRadio"]');
-        const keepRatioCheck = document.getElementById('keepRatioCheck');
-        const handScaleSlider = document.getElementById('handScaleSlider');
-        const handXSlider = document.getElementById('handXSlider');
-        const handYSlider = document.getElementById('handYSlider');
-        const speedSlider = document.getElementById('speedSlider');
-        const squishSlider = document.getElementById('squishSlider');
-        
-        const idleImgObj = new Image(); const activeImgObj = new Image(); const handSpriteObj = new Image();
-        idleImgObj.src = petImageInner.src; activeImgObj.src = petImageInner.src;
-
-        let isSpriteLoaded = false; let isAudioLoaded = false; 
-        let flipMultiplier = 1; 
-        let smoothedFlip = 1;   
-        let lastMouseSide = null;
-        let sessionLog = []; let recordStartTime = 0; let isRecording = false;
-        
-        let idleAdjust = { scale: 1, x: 0, y: 0, keepRatio: false };
-        let activeAdjust = { scale: 1, x: 0, y: 0, keepRatio: false };
-        let currentAdjustTarget = 'idle'; 
-        
-        let handScale = 1;
-        let handX = 0;
-        let handY = 0;
-        
-        let petSpeed = 1; 
-        let squishIntensity = 1;
-
-        let isAdjustMode = false;
-        let isDragging = false;
-        let dragStartX = 0, dragStartY = 0;
-        let startOffsetX = 0, startOffsetY = 0;
-        let initialDistance = 0, initialScale = 1; 
-        
-        let bgmLoopTimeout = null;
-        let isInBgmGap = false;
-        let isBackgroundRendering = false;
-        let isStoppedByAudioEnd = false; 
-
-        // 🌟 新增：追蹤並釋放記憶體用的變數，防止網頁記憶體膨脹
-        let uploadedIdleUrl = null;
-        let uploadedActiveUrl = null;
-        let uploadedAudioUrl = null;
-        let lastGeneratedWebmUrl = null;
-        let lastGeneratedGifUrl = null;
-
-        let audioCtx, audioSourceNode, audioDestNode;
 
         handSpriteObj.crossOrigin = "anonymous"; 
         handSpriteObj.onload = () => {
@@ -708,9 +893,8 @@
         };
         handSpriteObj.src = MY_CUSTOM_HAND_SPRITE;
 
-        updateTexts();
-
         function updateHandTransformStatic() {
+            // 直接使用全局手部變數
             handContainer.style.transform = `translate(${handX * smoothedFlip}px, ${handY}px) scale(${smoothedFlip * 1.02 * handScale}, ${1.02 * handScale})`;
         }
 
@@ -721,6 +905,102 @@
             if (isSpriteLoaded) { status.innerText = t('statusReady'); return; }
             status.innerText = t('statusWait');
         }
+
+        function updateSyncButtonsText() {
+            if (currentAdjustTarget === 'idle') {
+                btnSyncToOther.innerText = t('syncToActive');
+                btnSyncFromOther.innerText = t('syncFromActive');
+            } else {
+                btnSyncToOther.innerText = t('syncToIdle');
+                btnSyncFromOther.innerText = t('syncFromIdle');
+            }
+        }
+
+        function updateValueDisplays() {
+            const targetData = currentAdjustTarget === 'idle' ? idleAdjust : activeAdjust;
+            document.getElementById('val-scale').innerText = targetData.scale.toFixed(2);
+            document.getElementById('val-x').innerText = targetData.x.toFixed(0);
+            document.getElementById('val-y').innerText = targetData.y.toFixed(0);
+            document.getElementById('val-handScale').innerText = handScale.toFixed(2);
+            document.getElementById('val-handX').innerText = handX.toFixed(0);
+            document.getElementById('val-handY').innerText = handY.toFixed(0);
+            document.getElementById('val-squish').innerText = squishIntensity.toFixed(2);
+            document.getElementById('val-speed').innerText = petSpeed.toFixed(2);
+        }
+
+        function updateAdjustUI() {
+            const targetData = currentAdjustTarget === 'idle' ? idleAdjust : activeAdjust;
+            scaleSlider.value = targetData.scale;
+            xSlider.value = targetData.x;
+            ySlider.value = targetData.y;
+            // 手部拉桿對應全局變數
+            handScaleSlider.value = handScale;
+            handXSlider.value = handX;
+            handYSlider.value = handY;
+            squishSlider.value = squishIntensity;
+            speedSlider.value = petSpeed;
+            keepRatioCheck.checked = targetData.keepRatio;
+            
+            updateValueDisplays(); // 同步顯示數字
+
+            if (isAdjustMode) {
+                petImageInner.src = currentAdjustTarget === 'idle' ? idleImgObj.src : activeImgObj.src;
+                updatePetImageTransform();
+                updateHandTransformStatic();
+                petImageInner.style.objectFit = targetData.keepRatio ? 'contain' : 'cover'; // 編輯模式同步 objectFit
+            } else {
+                // 確保網頁一載入（非編輯模式下），立刻套用完美預設值
+                if (!isPetting) {
+                    petImageInner.src = idleImgObj.src;
+                    petImageInner.style.transform = `translate(${idleAdjust.x}px, ${idleAdjust.y}px) scale(${idleAdjust.scale})`;
+                    petImageInner.style.objectFit = idleAdjust.keepRatio ? 'contain' : 'cover';
+                }
+            }
+        }
+
+        // 初始化時套用預設值設定
+        updateAdjustUI();
+        updateTexts(); // 這個要在上面執行完畢，否則可能會有顯示落差
+
+        // 🎵 初始化預設音樂 (現在由開場閘門來負責解鎖，這邊只負責載入資源)
+        if (DEFAULT_BGM.trim() !== "") {
+            bgmAudio.crossOrigin = "anonymous"; 
+            bgmAudio.src = DEFAULT_BGM;
+            isAudioLoaded = true;
+            document.getElementById('btnAudio').classList.add('success');
+            document.getElementById('btnAudio').innerText = currentLang === 'tw' ? "音樂已載入 🎵" : (currentLang === 'en' ? "Music Loaded 🎵" : "音楽がロードされました 🎵");
+            document.getElementById('btnRemoveAudio').style.display = 'flex';
+        }
+
+        // 動態按鈕功能綁定
+        btnResetAdjust.addEventListener('click', () => {
+            if (currentAdjustTarget === 'idle') {
+                Object.assign(idleAdjust, BACKUP_IDLE_ADJUST);
+            } else {
+                Object.assign(activeAdjust, BACKUP_ACTIVE_ADJUST);
+            }
+            // 🌟 完美備份還原：連同手部和動畫數值一起歸位！
+            handScale = BACKUP_HAND.scale;
+            handX = BACKUP_HAND.x;
+            handY = BACKUP_HAND.y;
+            squishIntensity = BACKUP_ANIMATION.squish;
+            petSpeed = BACKUP_ANIMATION.speed;
+            
+            updateAdjustUI();
+        });
+
+        btnSyncToOther.addEventListener('click', () => {
+            const sourceData = currentAdjustTarget === 'idle' ? idleAdjust : activeAdjust;
+            const destData = currentAdjustTarget === 'idle' ? activeAdjust : idleAdjust;
+            Object.assign(destData, sourceData); // 僅複製圖片本身的 scale, x, y, keepRatio
+        });
+
+        btnSyncFromOther.addEventListener('click', () => {
+            const sourceData = currentAdjustTarget === 'idle' ? activeAdjust : idleAdjust;
+            const destData = currentAdjustTarget === 'idle' ? idleAdjust : activeAdjust;
+            Object.assign(destData, sourceData); // 僅複製圖片本身的 scale, x, y, keepRatio
+            updateAdjustUI();
+        });
 
         adjustModeCheck.addEventListener('change', e => {
             isAdjustMode = e.target.checked;
@@ -735,10 +1015,7 @@
             if (isAdjustMode) {
                 playground.style.cursor = 'move';
                 if (isPetting) stopPetting();
-                petImageInner.src = currentAdjustTarget === 'idle' ? idleImgObj.src : activeImgObj.src;
-                const targetData = currentAdjustTarget === 'idle' ? idleAdjust : activeAdjust;
-                petImageInner.style.transform = `translate(${targetData.x}px, ${targetData.y}px) scale(${targetData.scale})`;
-                petImageInner.style.objectFit = targetData.keepRatio ? 'contain' : 'cover';
+                updateAdjustUI();
                 
                 if (isSpriteLoaded) {
                     handContainer.style.display = 'block';
@@ -765,37 +1042,34 @@
 
         handScaleSlider.addEventListener('input', e => {
             handScale = parseFloat(e.target.value);
+            document.getElementById('val-handScale').innerText = handScale.toFixed(2);
             if (isAdjustMode) updateHandTransformStatic();
         });
         handXSlider.addEventListener('input', e => {
             handX = parseFloat(e.target.value);
+            document.getElementById('val-handX').innerText = handX.toFixed(0);
             if (isAdjustMode) updateHandTransformStatic();
         });
         handYSlider.addEventListener('input', e => {
             handY = parseFloat(e.target.value);
+            document.getElementById('val-handY').innerText = handY.toFixed(0);
             if (isAdjustMode) updateHandTransformStatic();
         });
 
         speedSlider.addEventListener('input', e => {
             petSpeed = parseFloat(e.target.value);
+            document.getElementById('val-speed').innerText = petSpeed.toFixed(2);
         });
         squishSlider.addEventListener('input', e => {
             squishIntensity = parseFloat(e.target.value);
+            document.getElementById('val-squish').innerText = squishIntensity.toFixed(2);
         });
 
         adjustRadios.forEach(radio => {
             radio.addEventListener('change', e => {
                 currentAdjustTarget = e.target.value;
-                const targetData = currentAdjustTarget === 'idle' ? idleAdjust : activeAdjust;
-                scaleSlider.value = targetData.scale;
-                xSlider.value = targetData.x;
-                ySlider.value = targetData.y;
-                keepRatioCheck.checked = targetData.keepRatio; 
-                if (isAdjustMode) {
-                    petImageInner.src = currentAdjustTarget === 'idle' ? idleImgObj.src : activeImgObj.src;
-                    petImageInner.style.transform = `translate(${targetData.x}px, ${targetData.y}px) scale(${targetData.scale})`;
-                    petImageInner.style.objectFit = targetData.keepRatio ? 'contain' : 'cover';
-                }
+                updateAdjustUI();
+                updateSyncButtonsText();
             });
         });
 
@@ -805,13 +1079,16 @@
             targetData.x = parseFloat(xSlider.value);
             targetData.y = parseFloat(ySlider.value);
             petImageInner.style.transform = `translate(${targetData.x}px, ${targetData.y}px) scale(${targetData.scale})`;
+            
+            document.getElementById('val-scale').innerText = targetData.scale.toFixed(2);
+            document.getElementById('val-x').innerText = targetData.x.toFixed(0);
+            document.getElementById('val-y').innerText = targetData.y.toFixed(0);
         }
 
         scaleSlider.addEventListener('input', updatePetImageTransform);
         xSlider.addEventListener('input', updatePetImageTransform);
         ySlider.addEventListener('input', updatePetImageTransform);
 
-        let workerBlobUrl = null;
         async function initGifWorker() {
             try {
                 const res = await fetch('https://cdn.jsdelivr.net/npm/gif.js/dist/gif.worker.js');
@@ -828,9 +1105,7 @@
             if (!audioCtx && isAudioLoaded) {
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)();
                 audioSourceNode = audioCtx.createMediaElementSource(bgmAudio);
-                audioDestNode = audioCtx.createMediaStreamDestination();
                 audioSourceNode.connect(audioCtx.destination);
-                audioSourceNode.connect(audioDestNode);
             }
             if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
         }
@@ -887,7 +1162,6 @@
             ctx.restore();
         }
 
-        // 🌟 【防膨脹】：上傳圖片時，清理記憶體中的舊圖片網址
         document.getElementById('idleImageUpload').addEventListener('change', e => {
             if(e.target.files[0]) {
                 if (uploadedIdleUrl) URL.revokeObjectURL(uploadedIdleUrl);
@@ -906,6 +1180,8 @@
                 document.getElementById('btnActiveFace').classList.add('success');
             }
         });
+        
+        // 上傳音樂與刪除音樂
         document.getElementById('audioUpload').addEventListener('change', e => {
             if(e.target.files[0]) {
                 if (uploadedAudioUrl) URL.revokeObjectURL(uploadedAudioUrl);
@@ -913,7 +1189,20 @@
                 bgmAudio.src = uploadedAudioUrl;
                 isAudioLoaded = true;
                 document.getElementById('btnAudio').classList.add('success');
+                document.getElementById('btnAudio').innerText = currentLang === 'tw' ? "音樂已載入 🎵" : (currentLang === 'en' ? "Music Loaded 🎵" : "音楽がロードされました 🎵");
+                document.getElementById('btnRemoveAudio').style.display = 'flex';
             }
+        });
+
+        document.getElementById('btnRemoveAudio').addEventListener('click', () => {
+            bgmAudio.src = "";
+            bgmAudio.removeAttribute('src');
+            isAudioLoaded = false;
+            document.getElementById('audioUpload').value = "";
+            const btnAudio = document.getElementById('btnAudio');
+            btnAudio.classList.remove('success');
+            btnAudio.innerText = t('uploadAudio');
+            document.getElementById('btnRemoveAudio').style.display = 'none';
         });
 
         document.getElementById('btnSwapImages').addEventListener('click', () => {
@@ -921,9 +1210,10 @@
             idleImgObj.src = activeImgObj.src;
             activeImgObj.src = tempSrc;
 
-            const tempAdjust = { ...idleAdjust };
-            idleAdjust = { ...activeAdjust };
-            activeAdjust = tempAdjust;
+            // 連同「記憶體裡的虛擬網址標籤」一起交換
+            const tempUrl = uploadedIdleUrl;
+            uploadedIdleUrl = uploadedActiveUrl;
+            uploadedActiveUrl = tempUrl;
 
             const btnIdle = document.getElementById('btnIdleFace');
             const btnActive = document.getElementById('btnActiveFace');
@@ -934,20 +1224,10 @@
                 btnActive.classList.toggle('success');
             }
 
-            if (isAdjustMode) {
-                const targetData = currentAdjustTarget === 'idle' ? idleAdjust : activeAdjust;
-                petImageInner.src = currentAdjustTarget === 'idle' ? idleImgObj.src : activeImgObj.src;
-                petImageInner.style.transform = `translate(${targetData.x}px, ${targetData.y}px) scale(${targetData.scale})`;
-                petImageInner.style.objectFit = targetData.keepRatio ? 'contain' : 'cover';
-                
-                scaleSlider.value = targetData.scale;
-                xSlider.value = targetData.x;
-                ySlider.value = targetData.y;
-                keepRatioCheck.checked = targetData.keepRatio;
-            } else {
+            updateAdjustUI();
+
+            if (!isAdjustMode && !isPetting) {
                 petImageInner.src = idleImgObj.src;
-                petImageInner.style.transform = `translate(${idleAdjust.x}px, ${idleAdjust.y}px) scale(${idleAdjust.scale})`;
-                petImageInner.style.objectFit = idleAdjust.keepRatio ? 'contain' : 'cover';
             }
         });
 
@@ -955,11 +1235,6 @@
             { w: 1.00, h: 1.00, x: 0,  y: 0 }, { w: 1.02, h: 0.90, x: -2, y: 12 },
             { w: 1.05, h: 0.75, x: -6, y: 24 }, { w: 1.03, h: 0.85, x: -4, y: 16 }, { w: 1.01, h: 0.95, x: -2, y: 4  }
         ];
-
-        let isPetting = false; 
-        let renderReq = null;  
-        let currentFrame = 0;
-        let lastFrameTime = 0;
 
         function updateDirection(e) {
             if (!e || isAdjustMode) return;
@@ -1167,10 +1442,6 @@
         });
 
         // 渲染遮罩與進度控制函式
-        const renderOverlay = document.getElementById('renderOverlay');
-        const progressBar = document.getElementById('progressBar');
-        const progressText = document.getElementById('progressText');
-
         function showRenderProgress() {
             renderOverlay.style.display = 'flex';
             progressBar.style.width = '0%';
@@ -1187,26 +1458,23 @@
             renderOverlay.style.display = 'none';
         }
 
-        // 定義 WebM 放大常數：從 250 拉升到 1080p
+        // 定義 WebM 放大常數
         const RENDER_SCALE = 1080 / 250; 
         const GIF_SCALE = 480 / 250;
 
         function startBackgroundRender(totalDuration, waitForAudioEnd) {
             showRenderProgress(); // 顯示全螢幕進度遮罩
 
-            // 【安全記憶體釋放】：在產生「新」影片前，把「上一次」產生的舊網址從記憶體中徹底刪除
             if (lastGeneratedWebmUrl) {
                 URL.revokeObjectURL(lastGeneratedWebmUrl);
                 lastGeneratedWebmUrl = null;
             }
 
             const canvas = document.getElementById('renderCanvas');
-            // 影片模式尺寸設定為 1080p
             canvas.width = 1080;
             canvas.height = 1080;
             const ctx = canvas.getContext('2d');
             
-            // 錄影前先強制畫第一幀打底，保證畫布絕對不是空的
             ctx.fillStyle = '#18181b'; 
             ctx.fillRect(0, 0, 1080, 1080);
             ctx.save();
@@ -1215,7 +1483,7 @@
             let targetImg = (firstState.state === 'start') ? activeImgObj : idleImgObj;
             let currentAdjust = (firstState.state === 'start') ? activeAdjust : idleAdjust;
             ctx.translate(125, 250); 
-            drawUserImage(ctx, targetImg, -100, -200, 200, 200, 12, currentAdjust.scale, currentAdjust.x, currentAdjust.y, currentAdjust.keepRatio); 
+            drawUserImage(ctx, targetImg, -100, -200, 200, 200, 0, currentAdjust.scale, currentAdjust.x, currentAdjust.y, currentAdjust.keepRatio); 
             ctx.restore();
             
             if (firstState.state === 'start') {
@@ -1231,7 +1499,13 @@
 
             const canvasStream = canvas.captureStream(60); 
             let combinedStream = canvasStream;
-            if (isAudioLoaded && audioDestNode) { combinedStream = new MediaStream([...canvasStream.getTracks(), ...audioDestNode.stream.getTracks()]); }
+            let tempDestNode = null;
+            
+            if (isAudioLoaded && audioCtx && audioSourceNode) { 
+                tempDestNode = audioCtx.createMediaStreamDestination();
+                audioSourceNode.connect(tempDestNode);
+                combinedStream = new MediaStream([...canvasStream.getTracks(), ...tempDestNode.stream.getTracks()]); 
+            }
             
             const recorder = new MediaRecorder(combinedStream, { mimeType: 'video/webm', videoBitsPerSecond: 8000000 });
             const chunks = [];
@@ -1240,10 +1514,8 @@
                 const blob = new Blob(chunks, { type: 'video/webm' });
                 const url = URL.createObjectURL(blob);
                 
-                // 記錄這次的網址，留到下次產新圖時再刪除
                 lastGeneratedWebmUrl = url; 
                 
-                // 自動下載
                 const a = document.createElement('a'); 
                 a.href = url; 
                 a.download = 'petpet_1080p.webm'; 
@@ -1257,10 +1529,9 @@
                 btnToggleRecord.innerText = t('startRecord'); 
                 btnToggleRecord.disabled = false; 
 
-                // 🌟 【防膨脹】：關閉背景影音串流，釋放記憶體
-                canvasStream.getTracks().forEach(track => track.stop());
-                if (combinedStream !== canvasStream) {
-                    combinedStream.getTracks().forEach(track => track.stop());
+                if (tempDestNode) {
+                    audioSourceNode.disconnect(tempDestNode);
+                    tempDestNode.stream.getTracks().forEach(t => t.stop());
                 }
             };
             
@@ -1268,7 +1539,6 @@
             isInBgmGap = false;
             recorder.start();
             
-            // 強制送出一幀給攝影機，避免抓空
             const videoTrack = canvasStream.getVideoTracks()[0];
             if (videoTrack && videoTrack.requestFrame) videoTrack.requestFrame();
             
@@ -1281,7 +1551,6 @@
             function renderFrame(now) {
                 let elapsed = now - playStartTime;
 
-                // 更新 WebM 進度條
                 let p = totalDuration > 0 ? (elapsed / totalDuration) * 100 : 100;
                 updateRenderProgress(p);
 
@@ -1347,7 +1616,7 @@
                     ctx.save(); 
                     ctx.translate(125 + (actualTx * smoothedFlipRender * -1), 250 + actualTy); 
                     ctx.scale(actualW, actualH);
-                    drawUserImage(ctx, targetImg, -100, -200, 200, 200, 12, currentAdjust.scale, currentAdjust.x, currentAdjust.y, currentAdjust.keepRatio); 
+                    drawUserImage(ctx, targetImg, -100, -200, 200, 200, 0, currentAdjust.scale, currentAdjust.x, currentAdjust.y, currentAdjust.keepRatio); 
                     ctx.restore();
 
                     ctx.save(); 
@@ -1360,7 +1629,7 @@
                 } else { 
                     ctx.save(); 
                     ctx.translate(125, 250); 
-                    drawUserImage(ctx, targetImg, -100, -200, 200, 200, 12, currentAdjust.scale, currentAdjust.x, currentAdjust.y, currentAdjust.keepRatio); 
+                    drawUserImage(ctx, targetImg, -100, -200, 200, 200, 0, currentAdjust.scale, currentAdjust.x, currentAdjust.y, currentAdjust.keepRatio); 
                     ctx.restore(); 
                 }
                 
@@ -1379,31 +1648,27 @@
         }
 
         function startBackgroundRenderGIF(totalDuration) {
-            showRenderProgress(); // 顯示全螢幕進度遮罩
+            showRenderProgress(); 
 
-            // 【安全記憶體釋放】：在產生「新」動圖前，把「上一次」產生的舊網址從記憶體中徹底刪除
             if (lastGeneratedGifUrl) {
                 URL.revokeObjectURL(lastGeneratedGifUrl);
                 lastGeneratedGifUrl = null;
             }
 
-            // 給瀏覽器一點時間繪製遮罩，避免因為運算卡死導致進度條 0% 出現不了
             setTimeout(async () => {
                 const canvas = document.getElementById('renderCanvas');
-                // 升級到 480x480
                 canvas.width = 480;
                 canvas.height = 480;
                 const ctx = canvas.getContext('2d');
                 
-                // 🌟 【加速引擎】：榨乾裝置的 CPU 核心數，派更多工人幫忙算圖
-                const workerCount = navigator.hardwareConcurrency ? Math.max(2, navigator.hardwareConcurrency - 1) : 2;
+                const workerCount = navigator.hardwareConcurrency ? Math.min(2, navigator.hardwareConcurrency - 1) : 2;
                 
                 const gif = new GIF({ 
                     workers: workerCount, 
-                    quality: 10, // 效能與畫質的最佳平衡
+                    quality: 10, 
                     width: 480, 
                     height: 480, 
-                    transparent: 0x000001, // 🌟 【終極防護】使用十六進位數字 1，避開 gif.js 字串 bug！
+                    transparent: 0x000001, 
                     workerScript: workerBlobUrl 
                 });
                 
@@ -1412,9 +1677,6 @@
                 });
 
                 let smoothedFlipRender = sessionLog.length > 0 ? sessionLog[0].flip : 1; 
-                
-                // 🌟 【防膨脹關鍵】：由原本 20ms 擷取一次，改為與動畫完全同步的 60ms。
-                // 直接減少 3 倍的無效截圖，記憶體佔用暴降 66%，速度翻倍！
                 const frameDelay = 20; 
                 
                 for (let elapsed = 0; elapsed <= totalDuration; elapsed += frameDelay) {
@@ -1456,12 +1718,10 @@
 
                     smoothedFlipRender += (targetFlip - smoothedFlipRender) * 0.25;
                     
-                    // 完全清空畫布，不鋪任何底色，保留最初的透明度與抗鋸齒邊緣
                     ctx.clearRect(0, 0, 480, 480);
                     ctx.save();
-                    ctx.imageSmoothingEnabled = true; // 保留平滑邊緣
+                    ctx.imageSmoothingEnabled = true; 
                     
-                    // 將繪圖放大到 480 級別，保留相同的作圖邏輯參數
                     ctx.scale(GIF_SCALE, GIF_SCALE);
                     
                     let targetImg = (currentState === 'start') ? activeImgObj : idleImgObj;
@@ -1479,7 +1739,7 @@
                         ctx.save(); 
                         ctx.translate(125 + (actualTx * smoothedFlipRender * -1), 250 + actualTy); 
                         ctx.scale(actualW, actualH);
-                        drawUserImage(ctx, targetImg, -100, -200, 200, 200, 12, currentAdjust.scale, currentAdjust.x, currentAdjust.y, currentAdjust.keepRatio); 
+                        drawUserImage(ctx, targetImg, -100, -200, 200, 200, 0, currentAdjust.scale, currentAdjust.x, currentAdjust.y, currentAdjust.keepRatio); 
                         ctx.restore();
 
                         ctx.save(); 
@@ -1492,29 +1752,24 @@
                     } else { 
                         ctx.save(); 
                         ctx.translate(125, 250); 
-                        drawUserImage(ctx, targetImg, -100, -200, 200, 200, 12, currentAdjust.scale, currentAdjust.x, currentAdjust.y, currentAdjust.keepRatio); 
+                        drawUserImage(ctx, targetImg, -100, -200, 200, 200, 0, currentAdjust.scale, currentAdjust.x, currentAdjust.y, currentAdjust.keepRatio); 
                         ctx.restore(); 
                     }
                     
-                    ctx.restore(); // 恢復比例，準備進行像素級掃描
+                    ctx.restore(); 
 
-                    // 【大師級核心：特製黑魔法去背法】 升級為 480x480
-                    // 掃描每一個像素：
                     const imgData = ctx.getImageData(0, 0, 480, 480);
                     const data = imgData.data;
                     for (let i = 0; i < data.length; i += 4) {
                         if (data[i+3] < 128) {
-                            // 變成我們設定好的特製色 (0, 0, 1) 給 gif.js 去背
                             data[i]   = 0;   
                             data[i+1] = 0; 
                             data[i+2] = 1; 
-                            data[i+3] = 255; // 必須是不透明，gif.js 才會讀取
+                            data[i+3] = 255; 
                         } else {
-                            // 實體像素 -> 強制 100% 不透明
                             data[i+3] = 255;
-                            // 防呆：保護原圖真正的黑色或接近色，避免被當成底色挖掉！
                             if (data[i] === 0 && data[i+1] === 0 && data[i+2] === 1) {
-                                data[i+2] = 2; // 微調成 (0, 0, 2)
+                                data[i+2] = 2; 
                             }
                         }
                     }
@@ -1522,7 +1777,6 @@
 
                     gif.addFrame(ctx, {copy: true, delay: frameDelay});
                     
-                    // 強制釋放主執行緒防卡死，確保進度條能動！
                     if (elapsed > 0 && Math.round(elapsed / frameDelay) % 5 === 0) {
                         await new Promise(resolve => setTimeout(resolve, 0));
                     }
@@ -1531,10 +1785,8 @@
                 gif.on('finished', function(blob) {
                     const url = URL.createObjectURL(blob);
                     
-                    // 記錄這次的網址，留到下次產新圖時再刪除
                     lastGeneratedGifUrl = url;
 
-                    // 自動下載
                     const a = document.createElement('a'); 
                     a.href = url; 
                     a.download = 'petpet_480p.gif'; 
