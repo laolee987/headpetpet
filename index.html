@@ -589,6 +589,12 @@
                     <button class="segment-btn active" data-value="webm" data-i18n="formatWebmShort">影片 (WebM)</button>
                     <button class="segment-btn" data-value="gif" data-i18n="formatGifShort">動圖 (GIF)</button>
                 </div>
+
+                <div class="slider-row" style="margin-top: 10px; margin-bottom: 4px;">
+                    <label data-i18n="bgmVolume">音樂音量</label>
+                    <input type="range" id="volumeSlider" min="0" max="100" step="1" value="25">
+                    <span class="val-display" id="volumeDisplay" style="width: 36px; text-align: right;">25%</span>
+                </div>
                 
                 <div class="slider-row" style="margin-top: 10px; margin-bottom: 4px;">
                     <label data-i18n="maxRecordTime">錄影限時(秒)</label>
@@ -627,7 +633,7 @@
                 size: "大小", posX: "左右偏移", posY: "上下偏移", 
                 handSize: "手部大小", handPosX: "手部左右", handPosY: "手部上下", 
                 squish: "擠壓強度", speed: "摸頭速度", keepRatio: "保持原圖比例 (不裁切)",
-                exportSet: "匯出設定", uploadAudio: "背景音樂 (選填)", removeAudio: "移除音樂",
+                exportSet: "匯出設定", uploadAudio: "背景音樂 (選填)", removeAudio: "移除音樂", bgmVolume: "音樂音量",
                 formatWebmShort: "影片 (WebM)", formatGifShort: "動圖 (GIF)",
                 maxRecordTime: "錄影限時(秒)",
                 autoStop: "音樂結束時自動停止錄製", startRecord: "開始錄製", stopRecord: "停止並匯出", recordDisabled: "請先完成編輯",
@@ -646,7 +652,7 @@
                 size: "Scale", posX: "X Offset", posY: "Y Offset", 
                 handSize: "Hand Scale", handPosX: "Hand X Offset", handPosY: "Hand Y Offset", 
                 squish: "Squish Power", speed: "Speed", keepRatio: "Keep Original Aspect Ratio",
-                exportSet: "Export Settings", uploadAudio: "Background Music (Optional)", removeAudio: "Remove Music",
+                exportSet: "Export Settings", uploadAudio: "Background Music (Optional)", removeAudio: "Remove Music", bgmVolume: "Music Volume",
                 formatWebmShort: "Video (WebM)", formatGifShort: "Animation (GIF)",
                 maxRecordTime: "Time Limit (s)",
                 autoStop: "Auto-stop when music ends", startRecord: "Start Recording", stopRecord: "Stop & Export", recordDisabled: "Finish editing first",
@@ -665,7 +671,7 @@
                 size: "サイズ", posX: "X座標", posY: "Y座標", 
                 handSize: "手のサイズ", handPosX: "手のX座標", handPosY: "手のY座標", 
                 squish: "つぶれ具合", speed: "なでる速度", keepRatio: "元のアスペクト比を保持",
-                exportSet: "出力設定", uploadAudio: "BGM (任意)", removeAudio: "音楽を削除",
+                exportSet: "出力設定", uploadAudio: "BGM (任意)", removeAudio: "音楽を削除", bgmVolume: "BGM 音量",
                 formatWebmShort: "動画 (WebM)", formatGifShort: "動図 (GIF)",
                 maxRecordTime: "録画制限(秒)",
                 autoStop: "音楽終了時に自動停止", startRecord: "録画開始", stopRecord: "停止して出力", recordDisabled: "先に編集を完了してください",
@@ -710,6 +716,8 @@
         const renderOverlay = document.getElementById('renderOverlay');
         const progressBar = document.getElementById('progressBar');
         const progressText = document.getElementById('progressText');
+        const volumeSlider = document.getElementById('volumeSlider');
+        const volumeDisplay = document.getElementById('volumeDisplay');
 
         // === 2. 全域變數宣告 ===
         let currentLang = 'tw';
@@ -743,13 +751,14 @@
         let uploadedAudioUrl = null;
         let lastGeneratedWebmUrl = null;
         let lastGeneratedGifUrl = null;
-        let audioCtx, audioSourceNode; 
+        let audioCtx, audioSourceNode, gainNode; 
         let workerBlobUrl = null;
+        let currentVolume = 0.25;
 
         // ==========================================
         // 🛠️ 開發者專屬：預設存檔設定區
         // ==========================================
-        // 1. 預設圖片與音樂設定 (可放入網址或 Base64 代碼)
+        // 1. 預設圖片與音樂設定 (根據您上傳的檔案名稱修正副檔名)
         const DEFAULT_IDLE_IMG = "./Kei-stop.png"; 
         const DEFAULT_ACTIVE_IMG = "./Kei-move.png"; 
         const DEFAULT_BGM = "Kei_Lobby_4_1.mp3"; 
@@ -781,6 +790,7 @@
         idleImgObj.src = DEFAULT_IDLE_IMG; 
         activeImgObj.src = DEFAULT_ACTIVE_IMG;
         petImageInner.src = DEFAULT_IDLE_IMG;
+        bgmAudio.volume = currentVolume; // 初始化時套用預設音量
 
         // === 4. 功能函式與事件綁定 ===
         const t = (key) => translations[currentLang][key];
@@ -849,6 +859,16 @@
         document.getElementById('langSwitch').addEventListener('change', (e) => {
             currentLang = e.target.value;
             updateTexts();
+        });
+
+        volumeSlider.addEventListener('input', e => {
+            const vol = parseInt(e.target.value);
+            volumeDisplay.innerText = vol + '%';
+            currentVolume = vol / 100;
+            bgmAudio.volume = currentVolume;
+            if (gainNode) {
+                gainNode.gain.value = currentVolume;
+            }
         });
 
         maxTimeSlider.addEventListener('input', e => {
@@ -1105,7 +1125,10 @@
             if (!audioCtx && isAudioLoaded) {
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)();
                 audioSourceNode = audioCtx.createMediaElementSource(bgmAudio);
-                audioSourceNode.connect(audioCtx.destination);
+                gainNode = audioCtx.createGain();
+                gainNode.gain.value = currentVolume;
+                audioSourceNode.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
             }
             if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
         }
@@ -1503,7 +1526,11 @@
             
             if (isAudioLoaded && audioCtx && audioSourceNode) { 
                 tempDestNode = audioCtx.createMediaStreamDestination();
-                audioSourceNode.connect(tempDestNode);
+                if (gainNode) {
+                    gainNode.connect(tempDestNode);
+                } else {
+                    audioSourceNode.connect(tempDestNode);
+                }
                 combinedStream = new MediaStream([...canvasStream.getTracks(), ...tempDestNode.stream.getTracks()]); 
             }
             
@@ -1530,7 +1557,11 @@
                 btnToggleRecord.disabled = false; 
 
                 if (tempDestNode) {
-                    audioSourceNode.disconnect(tempDestNode);
+                    if (gainNode) {
+                        gainNode.disconnect(tempDestNode);
+                    } else {
+                        audioSourceNode.disconnect(tempDestNode);
+                    }
                     tempDestNode.stream.getTracks().forEach(t => t.stop());
                 }
             };
